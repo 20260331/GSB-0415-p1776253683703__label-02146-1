@@ -7,8 +7,121 @@
       </span>
     </div>
 
+    <!-- 立即购买模式 -->
+    <div v-if="cartStore.isBuyNowMode" class="cart-layout">
+      <!-- 商品列表 -->
+      <div class="cart-main">
+        <div class="cart-list card">
+          <table class="cart-table">
+            <thead>
+              <tr class="cart-header">
+                <th class="col-check">
+                  <div class="check-cell">
+                    <span>立即购买</span>
+                  </div>
+                </th>
+                <th class="col-product">商品信息</th>
+                <th class="col-price">单价</th>
+                <th class="col-quantity">数量</th>
+                <th class="col-total">小计</th>
+                <th class="col-action"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="item in cartStore.buyNowItems"
+                :key="`${item.id}-${item.spec}`"
+                class="cart-item"
+              >
+                <td class="col-check">
+                  <div
+                    class="checkbox checked"
+                  >
+                    <Icon name="check" :size="12" />
+                  </div>
+                </td>
+
+                <td class="col-product">
+                  <div class="product-cell">
+                    <div class="product-image" @click="goToProduct(item.id)">
+                      <img :src="item.image" :alt="item.name" class="product-img" />
+                    </div>
+                    <div class="product-info">
+                      <h3 class="product-name" @click="goToProduct(item.id)">{{ item.name }}</h3>
+                      <span class="product-spec">{{ item.spec }}</span>
+                    </div>
+                  </div>
+                </td>
+
+                <td class="col-price">
+                  <span class="price">¥{{ item.price }}</span>
+                </td>
+
+                <td class="col-quantity">
+                  <span class="quantity-text">{{ item.quantity }}</span>
+                </td>
+
+                <td class="col-total">
+                  <span class="total-price">¥{{ (item.price * item.quantity).toFixed(2) }}</span>
+                </td>
+
+                <td class="col-action">
+                  <button class="delete-btn" @click="cancelBuyNow">
+                    <Icon name="x" :size="16" />
+                    <span>取消</span>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="buy-now-tip">💡 这是立即购买的商品，结算后购物车原有商品保持不变</p>
+      </div>
+
+      <!-- 结算栏 -->
+      <div class="cart-sidebar">
+        <div class="summary-card card">
+          <h3 class="summary-title">订单摘要</h3>
+
+          <div class="summary-row">
+            <span class="summary-label">购买商品</span>
+            <span class="summary-value">{{ cartStore.checkoutCount }} 件</span>
+          </div>
+
+          <div class="summary-row">
+            <span class="summary-label">商品金额</span>
+            <span class="summary-value">¥{{ cartStore.checkoutTotalPrice.toFixed(2) }}</span>
+          </div>
+
+          <div class="summary-row">
+            <span class="summary-label">运费</span>
+            <span class="summary-value free">免运费</span>
+          </div>
+
+          <div class="summary-divider"></div>
+
+          <div class="summary-total">
+            <span class="total-label">应付金额</span>
+            <span class="total-value">¥{{ cartStore.checkoutTotalPrice.toFixed(2) }}</span>
+          </div>
+
+          <Button
+            type="primary"
+            size="large"
+            block
+            :loading="isCheckingOut"
+            @click="handleCheckout"
+          >
+            立即结算
+          </Button>
+
+          <p class="summary-tip">支持顺丰冷链配送，全程保鲜</p>
+        </div>
+      </div>
+    </div>
+
     <!-- 空购物车 -->
-    <div v-if="cartStore.items.length === 0" class="empty-state card">
+    <div v-else-if="cartStore.items.length === 0" class="empty-state card">
       <span class="empty-icon">🛒</span>
       <p class="empty-title">购物车是空的</p>
       <p class="empty-desc">快去挑选心仪的草莓吧~</p>
@@ -104,12 +217,12 @@
 
           <div class="summary-row">
             <span class="summary-label">已选商品</span>
-            <span class="summary-value">{{ cartStore.selectedCount }} 件</span>
+            <span class="summary-value">{{ cartStore.checkoutCount }} 件</span>
           </div>
 
           <div class="summary-row">
             <span class="summary-label">商品金额</span>
-            <span class="summary-value">¥{{ cartStore.selectedTotalPrice.toFixed(2) }}</span>
+            <span class="summary-value">¥{{ cartStore.checkoutTotalPrice.toFixed(2) }}</span>
           </div>
 
           <div class="summary-row">
@@ -121,7 +234,7 @@
 
           <div class="summary-total">
             <span class="total-label">应付金额</span>
-            <span class="total-value">¥{{ cartStore.selectedTotalPrice.toFixed(2) }}</span>
+            <span class="total-value">¥{{ cartStore.checkoutTotalPrice.toFixed(2) }}</span>
           </div>
 
           <Button
@@ -170,6 +283,11 @@ function handleDelete(item) {
   toastStore.success('已移除商品')
 }
 
+function cancelBuyNow() {
+  cartStore.clearBuyNow()
+  toastStore.info('已取消立即购买')
+}
+
 function handleCheckout() {
   if (!userStore.isLoggedIn) {
     toastStore.warning('请先登录')
@@ -177,7 +295,7 @@ function handleCheckout() {
     return
   }
 
-  if (cartStore.selectedCount === 0) {
+  if (!cartStore.isBuyNowMode && cartStore.selectedCount === 0) {
     toastStore.warning('请选择要结算的商品')
     return
   }
@@ -187,8 +305,12 @@ function handleCheckout() {
   setTimeout(() => {
     isCheckingOut.value = false
     // 创建订单
-    orderStore.createOrder(cartStore.selectedItems)
-    cartStore.clearSelected()
+    orderStore.createOrder(cartStore.checkoutItems)
+    if (cartStore.isBuyNowMode) {
+      cartStore.clearBuyNow()
+    } else {
+      cartStore.clearSelected()
+    }
     toastStore.success('下单成功！')
   }, 1500)
 }
@@ -498,6 +620,21 @@ function handleCheckout() {
   font-size: var(--font-size-xs);
   color: var(--text-tertiary);
   text-align: center;
+}
+
+.quantity-text {
+  font-size: var(--font-size-md);
+  color: var(--text-primary);
+  padding: 0 var(--spacing-md);
+}
+
+.buy-now-tip {
+  margin-top: var(--spacing-md);
+  padding: var(--spacing-md);
+  background: var(--primary-bg);
+  color: var(--primary);
+  font-size: var(--font-size-sm);
+  border-radius: var(--radius-md);
 }
 
 // 响应式 - 1400px以下改为上下布局

@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 
 export const useCartStore = defineStore('cart', () => {
   const items = ref(JSON.parse(localStorage.getItem('cart') || '[]'))
+  const buyNowItems = ref([])
 
   const totalCount = computed(() =>
     items.value.reduce((sum, item) => sum + item.quantity, 0)
@@ -104,14 +105,47 @@ export const useCartStore = defineStore('cart', () => {
     saveToStorage()
   }
 
+  function buyNowItem(product, quantity = 1) {
+    buyNowItems.value = [
+      {
+        ...product,
+        quantity,
+        selected: true
+      }
+    ]
+  }
+
+  function clearBuyNow() {
+    buyNowItems.value = []
+  }
+
+  const isBuyNowMode = computed(() => buyNowItems.value.length > 0)
+
+  const checkoutItems = computed(() =>
+    isBuyNowMode.value ? buyNowItems.value : selectedItems.value
+  )
+
+  const checkoutTotalPrice = computed(() =>
+    checkoutItems.value.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  )
+
+  const checkoutCount = computed(() =>
+    checkoutItems.value.reduce((sum, item) => sum + item.quantity, 0)
+  )
+
   return {
     items,
+    buyNowItems,
     totalCount,
     totalPrice,
     selectedItems,
     selectedTotalPrice,
     selectedCount,
     isAllSelected,
+    isBuyNowMode,
+    checkoutItems,
+    checkoutTotalPrice,
+    checkoutCount,
     addItem,
     removeItem,
     updateQuantity,
@@ -119,6 +153,8 @@ export const useCartStore = defineStore('cart', () => {
     toggleSelectAll,
     clearCart,
     clearSelected,
-    selectOnly
+    selectOnly,
+    buyNowItem,
+    clearBuyNow
   }
 })
