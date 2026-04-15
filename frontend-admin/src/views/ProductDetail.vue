@@ -173,17 +173,14 @@ function buyNow() {
     return
   }
 
-  // 直接添加到购物车并选中
-  cartStore.addItem({
+  // 使用立即购买模式，设置临时商品，不修改购物车原有商品
+  cartStore.setBuyNowItem({
     id: product.value.id,
     name: product.value.name,
     price: currentPrice.value,
     spec: selectedSpec.value,
     image: product.value.image
   }, quantity.value)
-
-  // 选中刚添加的商品
-  cartStore.selectOnly(product.value.id, selectedSpec.value)
 
   // 跳转到购物车页面
   router.push('/cart')
