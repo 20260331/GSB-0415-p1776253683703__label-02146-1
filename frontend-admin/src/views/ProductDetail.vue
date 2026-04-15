@@ -173,8 +173,8 @@ function buyNow() {
     return
   }
 
-  // 直接添加到购物车并选中
-  cartStore.addItem({
+  // 设置立即购买的临时商品
+  cartStore.setBuyNowItem({
     id: product.value.id,
     name: product.value.name,
     price: currentPrice.value,
@@ -182,10 +182,7 @@ function buyNow() {
     image: product.value.image
   }, quantity.value)
 
-  // 选中刚添加的商品
-  cartStore.selectOnly(product.value.id, selectedSpec.value)
-
-  // 跳转到购物车页面
+  // 直接跳转到购物车页面进行结算
   router.push('/cart')
 }
 </script>
