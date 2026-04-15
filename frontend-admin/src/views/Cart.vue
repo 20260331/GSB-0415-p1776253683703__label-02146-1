@@ -1,14 +1,108 @@
 <template>
   <div class="cart-page">
     <div class="page-header">
-      <h1 class="page-title">🛒 购物车</h1>
-      <span class="item-count" v-if="cartStore.items.length">
+      <h1 class="page-title">{{ cartStore.isBuyNowMode ? '⚡ 立即购买' : '🛒 购物车' }}</h1>
+      <span class="item-count" v-if="!cartStore.isBuyNowMode && cartStore.items.length">
         共 {{ cartStore.items.length }} 件商品
       </span>
+      <Button v-if="cartStore.isBuyNowMode" type="outline" size="small" @click="exitBuyNowMode">
+        返回购物车
+      </Button>
+    </div>
+
+    <!-- 立即购买模式 -->
+    <div v-if="cartStore.isBuyNowMode" class="cart-layout">
+      <!-- 商品列表 -->
+      <div class="cart-main">
+        <div class="cart-list card">
+          <div class="buynow-header">
+            <span class="buynow-badge">立即购买</span>
+            <span class="buynow-tip">仅结算当前商品，不与购物车合并</span>
+          </div>
+          <table class="cart-table">
+            <thead>
+              <tr class="cart-header">
+                <th class="col-product">商品信息</th>
+                <th class="col-price">单价</th>
+                <th class="col-quantity">数量</th>
+                <th class="col-total">小计</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="cart-item">
+                <td class="col-product">
+                  <div class="product-cell">
+                    <div class="product-image" @click="goToProduct(cartStore.buyNowItem.id)">
+                      <img :src="cartStore.buyNowItem.image" :alt="cartStore.buyNowItem.name" class="product-img" />
+                    </div>
+                    <div class="product-info">
+                      <h3 class="product-name" @click="goToProduct(cartStore.buyNowItem.id)">{{ cartStore.buyNowItem.name }}</h3>
+                      <span class="product-spec">{{ cartStore.buyNowItem.spec }}</span>
+                    </div>
+                  </div>
+                </td>
+
+                <td class="col-price">
+                  <span class="price">¥{{ cartStore.buyNowItem.price }}</span>
+                </td>
+
+                <td class="col-quantity">
+                  <span class="quantity-text">x {{ cartStore.buyNowItem.quantity }}</span>
+                </td>
+
+                <td class="col-total">
+                  <span class="total-price">¥{{ (cartStore.buyNowItem.price * cartStore.buyNowItem.quantity).toFixed(2) }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 结算栏 -->
+      <div class="cart-sidebar">
+        <div class="summary-card card">
+          <h3 class="summary-title">订单摘要</h3>
+
+          <div class="summary-row">
+            <span class="summary-label">商品数量</span>
+            <span class="summary-value">{{ cartStore.checkoutCount }} 件</span>
+          </div>
+
+          <div class="summary-row">
+            <span class="summary-label">商品金额</span>
+            <span class="summary-value">¥{{ cartStore.checkoutTotalPrice.toFixed(2) }}</span>
+          </div>
+
+          <div class="summary-row">
+            <span class="summary-label">运费</span>
+            <span class="summary-value free">免运费</span>
+          </div>
+
+          <div class="summary-divider"></div>
+
+          <div class="summary-total">
+            <span class="total-label">应付金额</span>
+            <span class="total-value">¥{{ cartStore.checkoutTotalPrice.toFixed(2) }}</span>
+          </div>
+
+          <Button
+            type="primary"
+            size="large"
+            block
+            :loading="isCheckingOut"
+            @click="handleCheckout"
+          >
+            立即结算
+          </Button>
+
+          <p class="summary-tip">支持顺丰冷链配送，全程保鲜</p>
+        </div>
+      </div>
     </div>
 
     <!-- 空购物车 -->
-    <div v-if="cartStore.items.length === 0" class="empty-state card">
+    <div v-else-if="cartStore.items.length === 0" class="empty-state card">
       <span class="empty-icon">🛒</span>
       <p class="empty-title">购物车是空的</p>
       <p class="empty-desc">快去挑选心仪的草莓吧~</p>
@@ -104,12 +198,12 @@
 
           <div class="summary-row">
             <span class="summary-label">已选商品</span>
-            <span class="summary-value">{{ cartStore.selectedCount }} 件</span>
+            <span class="summary-value">{{ cartStore.checkoutCount }} 件</span>
           </div>
 
           <div class="summary-row">
             <span class="summary-label">商品金额</span>
-            <span class="summary-value">¥{{ cartStore.selectedTotalPrice.toFixed(2) }}</span>
+            <span class="summary-value">¥{{ cartStore.checkoutTotalPrice.toFixed(2) }}</span>
           </div>
 
           <div class="summary-row">
@@ -121,14 +215,14 @@
 
           <div class="summary-total">
             <span class="total-label">应付金额</span>
-            <span class="total-value">¥{{ cartStore.selectedTotalPrice.toFixed(2) }}</span>
+            <span class="total-value">¥{{ cartStore.checkoutTotalPrice.toFixed(2) }}</span>
           </div>
 
           <Button
             type="primary"
             size="large"
             block
-            :disabled="cartStore.selectedCount === 0"
+            :disabled="cartStore.checkoutCount === 0"
             :loading="isCheckingOut"
             @click="handleCheckout"
           >
@@ -170,6 +264,10 @@ function handleDelete(item) {
   toastStore.success('已移除商品')
 }
 
+function exitBuyNowMode() {
+  cartStore.clearBuyNowItem()
+}
+
 function handleCheckout() {
   if (!userStore.isLoggedIn) {
     toastStore.warning('请先登录')
@@ -177,7 +275,7 @@ function handleCheckout() {
     return
   }
 
-  if (cartStore.selectedCount === 0) {
+  if (cartStore.checkoutCount === 0) {
     toastStore.warning('请选择要结算的商品')
     return
   }
@@ -187,8 +285,14 @@ function handleCheckout() {
   setTimeout(() => {
     isCheckingOut.value = false
     // 创建订单
-    orderStore.createOrder(cartStore.selectedItems)
-    cartStore.clearSelected()
+    orderStore.createOrder(cartStore.checkoutItems)
+    if (cartStore.isBuyNowMode) {
+      // 立即购买模式：清除临时商品
+      cartStore.clearBuyNowItem()
+    } else {
+      // 购物车模式：清除已选中商品
+      cartStore.clearSelected()
+    }
     toastStore.success('下单成功！')
   }, 1500)
 }
@@ -205,6 +309,36 @@ function handleCheckout() {
   align-items: center;
   gap: var(--spacing-md);
   margin-bottom: var(--spacing-lg);
+  flex-wrap: wrap;
+}
+
+.buynow-header {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md) var(--spacing-lg);
+  background: linear-gradient(135deg, #fff5f5 0%, #ffecec 100%);
+  border-bottom: 1px solid var(--border-light);
+}
+
+.buynow-badge {
+  padding: 4px 12px;
+  background: var(--primary);
+  color: white;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+}
+
+.buynow-tip {
+  font-size: var(--font-size-sm);
+  color: var(--text-secondary);
+}
+
+.quantity-text {
+  font-size: var(--font-size-md);
+  color: var(--text-primary);
+  font-weight: 500;
 }
 
 .page-title {

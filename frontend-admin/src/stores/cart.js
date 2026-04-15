@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 
 export const useCartStore = defineStore('cart', () => {
   const items = ref(JSON.parse(localStorage.getItem('cart') || '[]'))
+  const buyNowItem = ref(JSON.parse(localStorage.getItem('buyNowItem') || 'null'))
 
   const totalCount = computed(() =>
     items.value.reduce((sum, item) => sum + item.quantity, 0)
@@ -28,8 +29,29 @@ export const useCartStore = defineStore('cart', () => {
     items.value.length > 0 && items.value.every(item => item.selected)
   )
 
+  const isBuyNowMode = computed(() => buyNowItem.value !== null)
+
+  const checkoutItems = computed(() => {
+    if (buyNowItem.value) {
+      return [buyNowItem.value]
+    }
+    return selectedItems.value
+  })
+
+  const checkoutTotalPrice = computed(() =>
+    checkoutItems.value.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  )
+
+  const checkoutCount = computed(() =>
+    checkoutItems.value.reduce((sum, item) => sum + item.quantity, 0)
+  )
+
   function saveToStorage() {
     localStorage.setItem('cart', JSON.stringify(items.value))
+  }
+
+  function saveBuyNowItem() {
+    localStorage.setItem('buyNowItem', JSON.stringify(buyNowItem.value))
   }
 
   function addItem(product, quantity = 1) {
@@ -39,6 +61,7 @@ export const useCartStore = defineStore('cart', () => {
 
     if (existingItem) {
       existingItem.quantity += quantity
+      existingItem.selected = true
     } else {
       items.value.push({
         ...product,
@@ -104,6 +127,34 @@ export const useCartStore = defineStore('cart', () => {
     saveToStorage()
   }
 
+  function deselectAll() {
+    items.value.forEach(item => {
+      item.selected = false
+    })
+    saveToStorage()
+  }
+
+  function setBuyNowItem(product, quantity) {
+    buyNowItem.value = {
+      ...product,
+      quantity,
+      selected: true
+    }
+    saveBuyNowItem()
+  }
+
+  function clearBuyNowItem() {
+    buyNowItem.value = null
+    saveBuyNowItem()
+  }
+
+  function mergeBuyNowToCart() {
+    if (buyNowItem.value) {
+      addItem(buyNowItem.value, buyNowItem.value.quantity)
+      clearBuyNowItem()
+    }
+  }
+
   return {
     items,
     totalCount,
@@ -112,6 +163,11 @@ export const useCartStore = defineStore('cart', () => {
     selectedTotalPrice,
     selectedCount,
     isAllSelected,
+    buyNowItem,
+    isBuyNowMode,
+    checkoutItems,
+    checkoutTotalPrice,
+    checkoutCount,
     addItem,
     removeItem,
     updateQuantity,
@@ -119,6 +175,10 @@ export const useCartStore = defineStore('cart', () => {
     toggleSelectAll,
     clearCart,
     clearSelected,
-    selectOnly
+    selectOnly,
+    deselectAll,
+    setBuyNowItem,
+    clearBuyNowItem,
+    mergeBuyNowToCart
   }
 })
