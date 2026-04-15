@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 
 export const useCartStore = defineStore('cart', () => {
   const items = ref(JSON.parse(localStorage.getItem('cart') || '[]'))
+  const buyNowItem = ref(null)
 
   const totalCount = computed(() =>
     items.value.reduce((sum, item) => sum + item.quantity, 0)
@@ -104,6 +105,28 @@ export const useCartStore = defineStore('cart', () => {
     saveToStorage()
   }
 
+  // 立即购买：不加入购物车，直接创建临时结算商品
+  function setBuyNowItem(product, quantity = 1) {
+    buyNowItem.value = {
+      ...product,
+      quantity,
+      selected: true
+    }
+  }
+
+  // 获取要结算的商品：优先取立即购买的商品，其次是购物车选中的商品
+  const checkoutItems = computed(() => {
+    if (buyNowItem.value) {
+      return [buyNowItem.value]
+    }
+    return selectedItems.value
+  })
+
+  // 结算完成后清空立即购买商品
+  function clearBuyNowItem() {
+    buyNowItem.value = null
+  }
+
   return {
     items,
     totalCount,
@@ -112,6 +135,8 @@ export const useCartStore = defineStore('cart', () => {
     selectedTotalPrice,
     selectedCount,
     isAllSelected,
+    buyNowItem,
+    checkoutItems,
     addItem,
     removeItem,
     updateQuantity,
@@ -119,6 +144,8 @@ export const useCartStore = defineStore('cart', () => {
     toggleSelectAll,
     clearCart,
     clearSelected,
-    selectOnly
+    selectOnly,
+    setBuyNowItem,
+    clearBuyNowItem
   }
 })
